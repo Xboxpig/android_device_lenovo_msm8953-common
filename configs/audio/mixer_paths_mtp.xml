@@ -1003,6 +1003,9 @@
         <ctl name="Ext Spk Switch" value="On" />      
         <ctl name="RX1 Digital Volume" value="72" />
         <ctl name="RX2 Digital Volume" value="72" />		
+        <!-- Some msm8953 platforms route speaker via the SPK switch (RX3). Enable it too. -->
+        <ctl name="RX3 MIX1 INP1" value="RX1" />
+        <ctl name="SPK" value="Switch" />
     </path>                                         
         
      
@@ -1107,21 +1110,16 @@
     </path>
 
 
+    <!-- TB8703N is a tablet (no real earpiece/receiver); route "handset" voice to speaker. -->
     <path name="voice-handset">
-        <path name="handset" />
+        <path name="speaker" />
     </path>
 
     <path name="voice-speaker">
-        <ctl name="MI2S_RX Channels" value="Two" />
-        <ctl name="RX1 MIX1 INP1" value="RX1" />
-        <ctl name="RX2 MIX1 INP1" value="RX2" />
-        <ctl name="RX HPH Mode" value="HD2" />
-        <ctl name="RDAC2 MUX" value="RX2" />
-        <ctl name="HPHL" value="Switch" />
-        <ctl name="HPHR" value="Switch" />
-        <ctl name="Ext Spk Switch" value="On" />    
+        <path name="speaker" />
+        <!-- Keep higher in-call gain. -->
         <ctl name="RX1 Digital Volume" value="84" />
-        <ctl name="RX2 Digital Volume" value="84" />	
+        <ctl name="RX2 Digital Volume" value="84" />
     </path>
 
     <path name="wsa-voice-speaker">
