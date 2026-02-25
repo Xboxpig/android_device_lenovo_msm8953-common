@@ -3944,6 +3944,35 @@ acdb_init_fail:
             if (default_rx_backend)
                 free(default_rx_backend);
             default_rx_backend = strdup("INT4_MI2S_RX");
+        } else if (!strncmp(snd_card_name, "msm8953-snd-card", strlen("msm8953-snd-card"))) {
+            /*
+             * msm8953-snd-card-mtp routes capture on TERT_MI2S_TX (per audio_platform_info_intcodec.xml),
+             * but the generic defaults below assume MI2S_TX. When these don't match the kernel mixer
+             * control names, recording fails early with:
+             *   "Could not get ctl for mixer command - MI2S_TX SampleRate"
+             *
+             * On TB8703N kernel, there is no MI2S_TX/TERT MI2S TX SampleRate mixer control at all
+             * (verified via tinymix). The backend sample rate is negotiated via PCM hw_params,
+             * so don't attempt to program it via mixer.
+             *
+             * Also note the control naming on this kernel uses spaces for TX format controls
+             * (e.g. "TERT MI2S TX Format"), not the underscore variant.
+             */
+            my_data->current_backend_cfg[DEFAULT_CODEC_BACKEND].bitwidth_mixer_ctl =
+                strdup("MI2S_RX Format");
+            my_data->current_backend_cfg[DEFAULT_CODEC_BACKEND].samplerate_mixer_ctl =
+                strdup("MI2S_RX SampleRate");
+            my_data->current_backend_cfg[DEFAULT_CODEC_BACKEND].channels_mixer_ctl =
+                strdup("MI2S_RX Channels");
+
+            my_data->current_backend_cfg[DEFAULT_CODEC_TX_BACKEND].bitwidth_mixer_ctl =
+                strdup("TERT MI2S TX Format");
+            my_data->current_backend_cfg[DEFAULT_CODEC_TX_BACKEND].samplerate_mixer_ctl = NULL;
+
+            my_data->current_backend_cfg[HEADPHONE_BACKEND].bitwidth_mixer_ctl =
+                strdup("INT0_MI2S_RX Format");
+            my_data->current_backend_cfg[HEADPHONE_BACKEND].samplerate_mixer_ctl =
+                strdup("INT0_MI2S_RX SampleRate");
         } else {
             my_data->current_backend_cfg[DEFAULT_CODEC_BACKEND].bitwidth_mixer_ctl =
                 strdup("MI2S_RX Format");
@@ -7229,6 +7258,26 @@ snd_device_t platform_get_input_snd_device(void *platform,
             }
         }
         if (compare_device_type(out_devices, AUDIO_DEVICE_OUT_EARPIECE)) {
+            char product_device[PROPERTY_VALUE_MAX] = {0};
+            char product_vendor_device[PROPERTY_VALUE_MAX] = {0};
+
+            property_get("ro.product.device", product_device, "");
+            property_get("ro.product.vendor.device", product_vendor_device, "");
+            /*
+             * TB8703N has no real earpiece receiver path. Keep call uplink on
+             * speaker-voice mic chain to avoid handset-mic(acdb_tx=1) invalid-pair
+             * failures when Telecom toggles route between EARPIECE/SPEAKER.
+             */
+            if (voice_is_in_call(adev) &&
+                (!strncmp(product_device, "TB8703", 6) ||
+                 !strncmp(product_vendor_device, "TB8703", 6))) {
+                snd_device = my_data->fluence_sb_enabled ?
+                                 SND_DEVICE_IN_VOICE_SPEAKER_MIC_SB
+                                 : (my_data->fluence_nn_enabled ?
+                                        SND_DEVICE_IN_VOICE_SPEAKER_MIC_NN
+                                        : SND_DEVICE_IN_VOICE_SPEAKER_MIC);
+                goto exit;
+            }
             if (compare_device_type(out_devices, AUDIO_DEVICE_OUT_EARPIECE) &&
                 audio_extn_should_use_handset_anc(channel_count)) {
                 if ((my_data->fluence_type != FLUENCE_NONE) &&

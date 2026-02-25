@@ -9415,6 +9415,21 @@ static int adev_open_input_stream(struct audio_hw_device *dev,
     if (!(is_usb_dev && may_use_hifi_record)) {
         if (config->sample_rate == 0)
             config->sample_rate = 48000;
+
+        /*
+         * TB8703N/msm8953-snd-card-mtp: voice-rec/voice-assistant style captures
+         * often request 32 kHz (AUDIO_SOURCE_VOICE_RECOGNITION == 6). On this
+         * platform, routing that through the internal capture backend can fail
+         * backend prepare (EINVAL) and may even trigger ADSP SSR. Force 48 kHz
+         * so the framework uses a supported rate.
+         */
+        if (source == AUDIO_SOURCE_VOICE_RECOGNITION &&
+                config->sample_rate != 48000) {
+            ALOGW("%s: forcing VOICE_RECOGNITION sample_rate %u -> 48000",
+                  __func__, config->sample_rate);
+            config->sample_rate = 48000;
+        }
+
         if (config->channel_mask == AUDIO_CHANNEL_NONE)
             config->channel_mask = AUDIO_CHANNEL_IN_MONO;
         if (config->format == AUDIO_FORMAT_DEFAULT)

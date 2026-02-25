@@ -623,6 +623,10 @@
         <path name="voice-call bt-sco" />
     </path>
 
+    <!-- HAL toggles this path on call mode transitions; keep it defined even if no ctl is needed. -->
+    <path name="gsm-mode">
+    </path>
+
     <path name="voice-call usb-headphones">
         <ctl name="AFE_PCM_RX_Voice Mixer CSVoice" value="1" />
         <ctl name="Voice_Tx Mixer AFE_PCM_TX_Voice" value="1" />
@@ -975,6 +979,7 @@
     <!-- These are actual sound device specific mixer settings -->
     <path name="adc1">
         <ctl name="ADC1 Volume" value="6" />
+        <ctl name="ADC1 MUX" value="INP1" />
         <ctl name="DEC1 MUX" value="ADC1" />
     </path>
 
@@ -1110,14 +1115,15 @@
     </path>
 
 
-    <!-- TB8703N is a tablet (no real earpiece/receiver); route "handset" voice to speaker. -->
     <path name="voice-handset">
-        <path name="speaker" />
+        <!-- Pseudo-earpiece via top speaker path with lower gain than speakerphone. -->
+        <path name="speaker-only-right" />
+        <ctl name="RX1 Digital Volume" value="48" />
+        <ctl name="RX2 Digital Volume" value="48" />
     </path>
 
     <path name="voice-speaker">
         <path name="speaker" />
-        <!-- Keep higher in-call gain. -->
         <ctl name="RX1 Digital Volume" value="84" />
         <ctl name="RX2 Digital Volume" value="84" />
     </path>
