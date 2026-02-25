@@ -46,11 +46,16 @@ void check_device()
 
     sysinfo(&sys);
 
-    if (sys.totalram > 2048ull * 1024 * 1024) {
+    if (sys.totalram > 3072ull * 1024 * 1024) {
         // from phone-xhdpi-4096-dalvik-heap.mk
         heaptargetutilization = "0.6";
         heapminfree = "8m";
         heapmaxfree = "16m";
+    } else if (sys.totalram > 2048ull * 1024 * 1024) {
+        // 3GB class: lower heap watermarks to reduce swap churn under multitask load
+        heaptargetutilization = "0.68";
+        heapminfree = "4m";
+        heapmaxfree = "12m";
     } else {
         // from phone-xhdpi-2048-dalvik-heap.mk
         heaptargetutilization = "0.75";

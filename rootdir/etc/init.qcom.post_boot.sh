@@ -547,6 +547,7 @@ target=`getprop ro.board.platform`
 function configure_zram_parameters() {
     MemTotalStr=`cat /proc/meminfo | grep MemTotal`
     MemTotal=${MemTotalStr:16:8}
+    product_device=`getprop ro.product.device`
 
     low_ram=`getprop ro.config.low_ram`
 
@@ -569,8 +570,16 @@ function configure_zram_parameters() {
         let zRamSizeMB=4096
     fi
 
+    # TB8703N: keep a slightly larger compressed swap pool to reduce reclaim jitter.
+    if [ "$product_device" == "TB8703N" ]; then
+        let zRamSizeMB=2048
+    fi
+
     # Setup zram options
     echo zstd > /sys/block/zram0/comp_algorithm
+    if [ -f /sys/block/zram0/max_comp_streams ]; then
+        echo 4 > /sys/block/zram0/max_comp_streams
+    fi
     echo 0   > /proc/sys/vm/page-cluster
 
     if [ -f /sys/block/zram0/disksize ]; then
@@ -767,9 +776,22 @@ else
     fi
 
     # Set allocstall_threshold to 0 for all targets.
-    # Set swappiness to 100 for all targets
+    #
+    # Avoid overly aggressive swapping on >2GB devices. High swappiness can cause UI jank when
+    # swapped-out pages are touched (even while "Free RAM" looks healthy due to caches).
     echo 0 > /sys/module/vmpressure/parameters/allocstall_threshold
-    echo 100 > /proc/sys/vm/swappiness
+    MemTotalStr=`cat /proc/meminfo | grep MemTotal`
+    MemTotal=${MemTotalStr:16:8}
+    product_device=`getprop ro.product.device`
+    if [ $MemTotal -le 3145728 ]; then
+        if [ "$product_device" == "TB8703N" ]; then
+            echo 65 > /proc/sys/vm/swappiness
+        else
+            echo 80 > /proc/sys/vm/swappiness
+        fi
+    else
+        echo 60 > /proc/sys/vm/swappiness
+    fi
 
     # Disable wsf for all targets beacause we are using efk.
     # wsf Range : 1..1000 So set to bare minimum value 1.
