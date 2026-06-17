@@ -7,3 +7,6 @@ type rild_file, file_type, vendor_file_type;
 # Touchscreen
 type proc_touchpanel, fs_type, sysfs_type, proc_type;
 
+# VM watermark scale factor (/proc/sys/vm/watermark_scale_factor)
+type proc_watermark_scale_factor, fs_type, proc_type;
+

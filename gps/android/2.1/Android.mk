@@ -58,7 +58,6 @@ LOCAL_SHARED_LIBRARIES := \
     android.hardware.health@1.0 \
     android.hardware.health@2.0 \
     android.hardware.health@2.1 \
-    android.hardware.health-V1-ndk \
     android.hardware.power@1.2 \
     libbase
 

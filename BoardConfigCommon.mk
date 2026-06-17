@@ -115,8 +115,9 @@ TARGET_INIT_VENDOR_LIB := //$(COMMON_PATH):libinit_msm8953
 TARGET_RECOVERY_DEVICE_MODULES := libinit_msm8953
 
 # IPA
+# Android 12 base ships the namespace without the A13-era "-legacy-um" suffix.
 USE_DEVICE_SPECIFIC_DATA_IPA_CFG_MGR := true
-PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/data-ipa-cfg-mgr-legacy-um
+PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/data-ipa-cfg-mgr
 
 # Media
 USE_DEVICE_SPECIFIC_MEDIA := true

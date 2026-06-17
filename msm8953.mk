@@ -20,11 +20,19 @@ $(call inherit-product, vendor/lenovo/msm8953-common/msm8953-common-vendor.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
+# Disable PixelExperience face unlock: the only available blobs are Megvii face
+# unlock from a different device and would not work on the TB-8703N front camera.
+# Setting this before inheriting common.mk (which uses ?=) drops FaceUnlockService
+# and its vendor dependency chain cleanly.
+TARGET_FACE_UNLOCK_SUPPORTED := false
+
 # Inherit some common LineageOS stuff.
 $(call inherit-product, vendor/aosp/config/common_full_tablet.mk)
 
-# Windows extensions
+# Windows extensions (Android 13+ only; absent on the Android 12 base)
+ifneq ($(wildcard $(SRC_TARGET_DIR)/product/window_extensions.mk),)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
+endif
 
 TARGET_BOARD_PLATFORM := msm8953
 TARGET_BOARD_SUFFIX := _64
