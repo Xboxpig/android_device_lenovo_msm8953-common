@@ -70,6 +70,10 @@
 #include "effect_util.h"
 #endif
 
+#ifndef AUDIO_EFFECTS_CONFIG_SET
+#define AUDIO_EFFECTS_CONFIG_SET CONFIG_SET
+#endif
+
 #define ARRAY_SIZE(array) (sizeof array / sizeof array[0])
 typedef enum eff_mode {
     OFFLOAD,

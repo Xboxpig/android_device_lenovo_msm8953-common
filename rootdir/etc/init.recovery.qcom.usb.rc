@@ -20,6 +20,12 @@ on init
 on property:ro.boot.usbcontroller=*
     setprop sys.usb.controller ${ro.boot.usbcontroller}
 
+# Keep diagnostic recovery reachable without requiring UI interaction.
+on boot
+    setprop sys.usb.controller 7000000.dwc3
+    setprop sys.usb.config adb
+    start adbd
+
 on property:sys.usb.ffs.ready=1
     mkdir /config/usb_gadget/g1/configs/b.1 0777 shell shell
     symlink /config/usb_gadget/g1/configs/b.1 /config/usb_gadget/g1/os_desc/b.1

@@ -1,9 +1,12 @@
-# Camera
+# Type declarations missing from the sepolicy dirs this board actually includes
+# (sepolicy-legacy-um), even though the vendor policy references them. Declaring
+# them here lets the sepolicy build steps pass.
+
+# Labels the touchpanel sysfs nodes enable_dt2w and disable_keys.
+type proc_touchpanel, fs_type, sysfs_type;
+
+# Camera daemon socket dir, matches the legacy qcom sepolicy declaration.
 type camera_socket, file_type, data_file_type;
 
-# Rild
+# Vendor radio database file under /vendor/radio (qcril.db).
 type rild_file, file_type, vendor_file_type;
-
-# Touchscreen
-type proc_touchpanel, fs_type, sysfs_type, proc_type;
-

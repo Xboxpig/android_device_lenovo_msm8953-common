@@ -72,6 +72,7 @@ endif
 common_libs := liblog libutils libcutils libhardware
 common_deps  :=
 kernel_includes :=
+kernel_include_flags :=
 
 ifeq ($(TARGET_COMPILE_WITH_MSM_KERNEL),true)
 # This check is to pick the kernel headers from the right location.
@@ -80,5 +81,6 @@ ifeq ($(TARGET_COMPILE_WITH_MSM_KERNEL),true)
 # If the macro is not present, the headers are picked from hardware/qcom/msmXXXX
 # failing which, they are picked from bionic.
     common_deps += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
-    kernel_includes += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include
+    kernel_include_flags += -idirafter $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include
+    common_flags += $(kernel_include_flags)
 endif

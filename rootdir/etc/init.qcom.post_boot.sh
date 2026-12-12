@@ -576,9 +576,11 @@ function configure_zram_parameters() {
     fi
 
     # Setup zram options
-    echo zstd > /sys/block/zram0/comp_algorithm
+    # TB8703N (SD625/A53): lz4 decompresses far faster than zstd on weak cores,
+    # avoiding swap-in CPU stalls/jank. Kernel default is already lz4; force it here too.
+    echo lz4 > /sys/block/zram0/comp_algorithm
     if [ -f /sys/block/zram0/max_comp_streams ]; then
-        echo 4 > /sys/block/zram0/max_comp_streams
+        echo 8 > /sys/block/zram0/max_comp_streams
     fi
     echo 0   > /proc/sys/vm/page-cluster
 
@@ -785,7 +787,9 @@ else
     product_device=`getprop ro.product.device`
     if [ $MemTotal -le 3145728 ]; then
         if [ "$product_device" == "TB8703N" ]; then
-            echo 65 > /proc/sys/vm/swappiness
+            # With lz4 zram (fast decompress) we can swap anon aggressively to keep
+            # more file cache / apps resident; 100 is safe now that swap-in is cheap.
+            echo 100 > /proc/sys/vm/swappiness
         else
             echo 80 > /proc/sys/vm/swappiness
         fi
@@ -5798,3 +5802,35 @@ esac
 misc_link=$(ls -l /dev/block/bootdevice/by-name/misc)
 real_path=${misc_link##*>}
 setprop persist.vendor.mmi.misc_dev_path $real_path
+
+############################################################################
+# TB8703N (SD625/msm8953) Stage-1 perf overrides. Runs LAST so it wins over
+# the generic msm8953 soc_id branch (which never isolates cpuset on this SoC).
+# Knobs validated live on-device. See pixelos12/_MIGRATION_LOG / tuning notes.
+############################################################################
+if [ "`getprop ro.product.device`" == "TB8703N" ]; then
+    # --- Fix 1: cpuset isolation (keep background off the UI cores) ---
+    echo 0-1 > /dev/cpuset/background/cpus
+    echo 0-2 > /dev/cpuset/system-background/cpus
+    echo 0   > /dev/cpuset/restricted/cpus
+    # top-app / foreground stay 0-7
+
+    # --- Fix 2: input boost all 8 cores + hold freq after ramp ---
+    echo "0:1401600 1:1401600 2:1401600 3:1401600 4:1401600 5:1401600 6:1401600 7:1401600" > /sys/module/cpu_boost/parameters/input_boost_freq
+    echo 160 > /sys/module/cpu_boost/parameters/input_boost_ms
+    echo 1   > /sys/module/cpu_boost/parameters/sched_boost_on_input
+    # up_rate stays 0 (fast ramp); hold high freq longer after ramp
+    echo 0     > /sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us
+    echo 20000 > /sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us
+    echo 1 > /sys/devices/system/cpu/cpufreq/schedutil/pl 2>/dev/null
+    echo 1 > /sys/devices/system/cpu/cpufreq/schedutil/iowait_boost_enable 2>/dev/null
+    # screen-ON min-freq floor (1.0GHz). Screen-OFF reverts to 652MHz via
+    # init.target.rc on property:debug.tracing.screen_state trigger.
+    echo 1036800 > /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq
+
+    # --- Fix 5: I/O latency for eMMC (bfq) ---
+    echo 256 > /sys/block/mmcblk0/queue/read_ahead_kb
+    echo 256 > /sys/block/mmcblk0/bdi/read_ahead_kb
+    echo 0   > /sys/block/mmcblk0/queue/iosched/slice_idle 2>/dev/null
+    echo 256 > /sys/block/mmcblk0/queue/nr_requests
+fi

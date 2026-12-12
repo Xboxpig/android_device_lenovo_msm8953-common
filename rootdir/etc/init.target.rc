@@ -72,6 +72,11 @@ on post-fs
     write /dev/ipa 1
 
 on post-fs-data
+    # FBE is disabled for the legacy 4.9/keymaster stack. Do not rely on the
+    # framework's nonencrypted trigger to start this late_start service: the
+    # binder service is required before BiometricService is constructed.
+    start gatekeeperd
+
 #Create folder for mm-qcamera-daemon
 mkdir /data/vendor/qcam/ 0770 camera camera
 
@@ -228,3 +233,40 @@ on property:init.svc.zygote=running
 
 on property:init.svc.zygote=stopped
     stop folio_daemon
+
+# TB8703N: screen-state CPU min-freq policy.
+# Screen ON (=1): hold a 1.0GHz floor so UI never starts from 652MHz (snappy taps).
+# Screen OFF (=2) / DOZE (=0): drop back to 652MHz to save power/heat.
+on property:debug.tracing.screen_state=1
+    write /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 1036800
+
+on property:debug.tracing.screen_state=2
+    write /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 652800
+
+on property:debug.tracing.screen_state=0
+    write /sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq 652800
+
+# TB8703N: USB peripheral DRD recovery watchdog.
+# Works around the pmi8950 smbcharger extcon latching USB_HOST=1 on a normal
+# PC/charger cable, which leaves DWC3 stuck (host only sees charging) after the
+# first plug post-boot. The daemon re-runs the DRD state machine via the ssusb
+# "mode" node only when plugged in + target peripheral + gadget not attached;
+# real OTG host sessions and working sessions are left alone. Runs in the
+# qti_init_shell domain via its qti_init_shell_exec file label.
+service vendor.usb-drd-watchdog /vendor/bin/usb_periph_watchdog.sh
+    class late_start
+    user root
+    group root system
+    disabled
+
+# The legacy boot ramdisk does not import /system_ext/etc/init. Register this
+# service from vendor init and start it after /data and /system_ext are ready.
+service adb_root /system_ext/bin/adb_root
+    class main
+    user root
+    group root
+
+on property:sys.boot_completed=1
+    start vendor.usb-drd-watchdog
+    mkdir /data/adbroot 0700 root root
+    start adb_root

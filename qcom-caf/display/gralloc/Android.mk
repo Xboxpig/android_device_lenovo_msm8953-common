@@ -32,7 +32,7 @@ LOCAL_SHARED_LIBRARIES        += libion
 endif
 LOCAL_HEADER_LIBRARIES        := display_headers
 ifneq ($(TARGET_KERNEL_VERSION), $(filter $(TARGET_KERNEL_VERSION),4.14 4.19))
-LOCAL_CFLAGS                  += -isystem  $(kernel_includes)
+LOCAL_CFLAGS                  += $(kernel_include_flags)
 endif
 LOCAL_CLANG                   := true
 LOCAL_ADDITIONAL_DEPENDENCIES := $(common_deps) $(kernel_deps)
@@ -52,7 +52,7 @@ include $(CLEAR_VARS)
 LOCAL_MODULE                  := libgrallocutils
 LOCAL_VENDOR_MODULE           := true
 LOCAL_MODULE_TAGS             := optional
-LOCAL_C_INCLUDES              := $(common_includes) $(kernel_includes)
+LOCAL_C_INCLUDES              := $(common_includes)
 ifeq ($(TARGET_KERNEL_VERSION), 4.14)
   ifneq ($(LIBION_HEADER_PATH_WRAPPER), )
     include $(LIBION_HEADER_PATH_WRAPPER)

@@ -31,6 +31,7 @@
 #define __HWC_DISPLAY_PRIMARY_H__
 
 #include <string>
+#include <vector>
 
 #include "cpuhint.h"
 #include "hwc_display.h"
@@ -73,6 +74,15 @@ class HWCDisplayPrimary : public HWCDisplay {
   virtual DisplayError GetDynamicDSIClock(uint64_t *bitclk);
   virtual DisplayError SetStandByMode(bool enable);
 
+  // Synthetic discrete refresh-rate configs for a dfps panel (min != max), so
+  // AOSP SurfaceFlinger native refresh-rate switching (Settings "Smooth
+  // Display" / peak refresh rate) can toggle between peak (max) and min.
+  virtual HWC2::Error GetDisplayConfigs(uint32_t *out_num_configs, hwc2_config_t *out_configs);
+  virtual HWC2::Error GetDisplayAttribute(hwc2_config_t config, HWC2::Attribute attribute,
+                                          int32_t *out_value);
+  virtual HWC2::Error GetActiveConfig(hwc2_config_t *out_config);
+  virtual HWC2::Error SetActiveConfig(hwc2_config_t config);
+
  private:
   HWCDisplayPrimary(CoreInterface *core_intf, BufferAllocator *buffer_allocator,
                     HWCCallbacks *callbacks, qService::QService *qservice);
@@ -111,6 +121,9 @@ class HWCDisplayPrimary : public HWCDisplay {
   //Null display
   DisplayNull display_null_;
   DisplayInterface *stored_display_intf_ = NULL;
+
+  // Synthesized refresh rates advertised as HWC configs (index 0 = peak/max).
+  std::vector<uint32_t> variable_rates_ = {};
 
 };
 

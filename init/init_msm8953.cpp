@@ -29,6 +29,9 @@
 #include <stdlib.h>
 #include <sys/sysinfo.h>
 
+#include <android-base/logging.h>
+#include <android-base/properties.h>
+
 #include "vendor_init.h"
 #include "property_service.h"
 #include "log/log.h"
@@ -78,6 +81,17 @@ void property_override(char const prop[], char const value[], bool add = true)
 void set_avoid_gfxaccel_config() {
     struct sysinfo sys;
     sysinfo(&sys);
+
+    // TB8703N-M212 (SPEC-BLUR-01): the low-RAM heuristic below makes
+    // ActivityManager.isHighEndGfx() false, which vetoes SystemUI window
+    // blurs even when SF advertises support. Images that opt in via
+    // ro.vendor.tb8703n.m212_gfx_accel=1 (vendor build.prop, committed
+    // before this hook runs) keep high-end gfx; cost is measured on device
+    // (blur matrix), not assumed from the RAM size.
+    if (android::base::GetProperty("ro.vendor.tb8703n.m212_gfx_accel", "") == "1") {
+        LOG(INFO) << "TB8703N-M212: keeping high-end gfx (avoid_gfx_accel override skipped)";
+        return;
+    }
 
     if (sys.totalram <= 3072ull * 1024 * 1024) {
         // Reduce memory footprint

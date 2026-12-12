@@ -20,11 +20,43 @@ $(call inherit-product, vendor/lenovo/msm8953-common/msm8953-common-vendor.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
-# Inherit some common LineageOS stuff.
-$(call inherit-product, vendor/aosp/config/common_full_tablet.mk)
+# Disable PixelExperience face unlock: the only available blobs are Megvii face
+# unlock from a different device and would not work on the TB-8703N front camera.
+# Setting this before inheriting common.mk (which uses ?=) drops FaceUnlockService
+# and its vendor dependency chain cleanly.
+TARGET_FACE_UNLOCK_SUPPORTED := false
 
-# Windows extensions
+# Inherit some common LineageOS stuff.
+$(call inherit-product, vendor/lineage/config/common_full_tablet.mk)
+
+# Initial BP2A bring-up keeps several legacy msm8953 package entries while their
+# modern Lineage/QCOM replacements are audited. Do not hide real build deps.
+PRODUCT_ENFORCE_PACKAGES_EXIST_ALLOW_LIST += \
+    AntHalService \
+    IPACM_cfg.xml \
+    android.hardware.bluetooth.a2dp@1.0.vendor \
+    android.hardware.drm@1.4-service.clearkey \
+    android.hardware.gnss@2.1-impl-qti \
+    android.hardware.gnss@2.1-service-qti \
+    android.hardware.usb@1.0-service.basic \
+    android.hardware.wifi@1.0-service \
+    ipacm \
+    libOmxAacEnc \
+    libOmxAmrEnc \
+    libOmxEvrcEnc \
+    libOmxG711Enc \
+    libOmxQcelp13Enc \
+    libOmxVdec \
+    libOmxVenc \
+    libc2dcolorconvert \
+    libstdc++.vendor \
+    vendor.lineage.livedisplay@2.0-service-sdm \
+    vendor.lineage.trust@1.0-service
+
+# Windows extensions (Android 13+ only; absent on the Android 12 base)
+ifneq ($(wildcard $(SRC_TARGET_DIR)/product/window_extensions.mk),)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
+endif
 
 TARGET_BOARD_PLATFORM := msm8953
 TARGET_BOARD_SUFFIX := _64
@@ -102,11 +134,11 @@ PRODUCT_PACKAGES += \
 
 # Audio
 PRODUCT_PACKAGES += \
-    android.hardware.audio@7.1-impl:32 \
-    android.hardware.audio.effect@7.0-impl:32 \
+    android.hardware.audio@7.1-impl:64 \
+    android.hardware.audio.effect@7.0-impl:64 \
     android.hardware.audio.service \
     android.hardware.soundtrigger@2.1-impl:32 \
-    audio.primary.msm8953:32 \
+    audio.primary.msm8953:64 \
     audio.r_submix.default \
     audio.usb.default \
     libaacwrapper \
@@ -229,10 +261,6 @@ PRODUCT_PACKAGES += \
     libvndfwk_detect_jni.qti \
     libvndfwk_detect_jni.qti.vendor
 
-# Gatekeeper HAL
-PRODUCT_PACKAGES += \
-    android.hardware.gatekeeper@1.0-impl:64 \
-    android.hardware.gatekeeper@1.0-service
 
 # GPS
 PRODUCT_PACKAGES += \
@@ -281,7 +309,6 @@ PRODUCT_PACKAGES += \
 
 # Inherit several Android Go Configurations(Beneficial for everyone, even on non-Go devices)
 PRODUCT_USE_PROFILE_FOR_BOOT_IMAGE := true
-PRODUCT_DEX_PREOPT_BOOT_IMAGE_PROFILE_LOCATION := frameworks/base/config/boot-image-profile.txt
 
 # IPA Manager
 PRODUCT_PACKAGES += \
@@ -365,8 +392,10 @@ PRODUCT_PACKAGES += \
     init.qcom.rc \
     init.qcom.sh \
     init.qcom.usb.rc \
+    installd_qcom_bootstrap.rc \
     init.recovery.qcom.rc \
     init.recovery.qcom.usb.rc \
+    recovery_adb_rebind.sh \
     init.target.rc \
     ueventd.qcom.rc
 

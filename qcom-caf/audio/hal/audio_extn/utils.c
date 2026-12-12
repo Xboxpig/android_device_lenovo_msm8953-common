@@ -77,6 +77,27 @@
 #ifndef SND_AUDIOCODEC_TRUEHD
 #define SND_AUDIOCODEC_TRUEHD 0x00000023
 #endif
+#ifndef SND_AUDIOCODEC_WMA_PRO
+#define SND_AUDIOCODEC_WMA_PRO 0x00000017
+#endif
+#ifndef SND_AUDIOCODEC_DTS
+#define SND_AUDIOCODEC_DTS 0x00000018
+#endif
+#ifndef SND_AUDIOCODEC_EAC3
+#define SND_AUDIOCODEC_EAC3 0x00000019
+#endif
+#ifndef SND_AUDIOCODEC_MP2
+#define SND_AUDIOCODEC_MP2 0x00000013
+#endif
+#ifndef SND_AUDIOCODEC_AC3
+#define SND_AUDIOCODEC_AC3 0x00000015
+#endif
+#ifndef SND_AUDIOCODEC_DSD
+#define SND_AUDIOCODEC_DSD 0x00000022
+#endif
+#ifndef SND_AUDIOCODEC_APTX
+#define SND_AUDIOCODEC_APTX 0x00000023
+#endif
 
 #define APP_TYPE_VOIP_AUDIO 0x1113A
 
@@ -2821,7 +2842,7 @@ int audio_extn_utils_pcm_get_dsp_presentation_pos(struct stream_out *out __unuse
 #define PLATFORM_INFO_XML_PATH          "audio_platform_info.xml"
 #define PLATFORM_INFO_XML_BASE_STRING   "audio_platform_info"
 
-bool audio_extn_utils_resolve_config_file(char file_name[MIXER_PATH_MAX_LENGTH])
+bool audio_extn_utils_resolve_config_file(char file_name[])
 {
     char full_config_path[MIXER_PATH_MAX_LENGTH];
     char vendor_config_path[VENDOR_CONFIG_PATH_MAX_LENGTH];

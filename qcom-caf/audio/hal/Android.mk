@@ -2,6 +2,16 @@ ifneq ($(AUDIO_USE_STUB_HAL), true)
 ifeq ($(strip $(BOARD_USES_ALSA_AUDIO)),true)
 LOCAL_PATH := $(call my-dir)
 
+KERNEL_UAPI_HEADERS := $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+audio_kernel_include_flags := \
+    -idirafter $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include \
+    -idirafter $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include/audio \
+    -idirafter $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/techpack/audio/include
+$(KERNEL_UAPI_HEADERS): $(TARGET_KERNEL_SOURCE)/Makefile $(TARGET_KERNEL_CONFIG_EXT)
+	@echo "Generating kernel UAPI headers: $@"
+	@mkdir -p $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ
+	$(hide) $(PATH_OVERRIDE) $(KERNEL_MAKE_CMD) $(KERNEL_MAKE_FLAGS) -C $(TARGET_KERNEL_SOURCE) O=$(abspath $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ) ARCH=$(TARGET_KERNEL_ARCH) $(KERNEL_CROSS_COMPILE) $(KERNEL_CLANG_TRIPLE) $(KERNEL_CC) headers_install
+
 include $(CLEAR_VARS)
 
 LOCAL_ARM_MODE := arm
@@ -187,10 +197,8 @@ else
   LOCAL_C_INCLUDES += vendor/qcom/opensource/core-utils/fwk-detect
 endif # BOARD_OPENSOURCE_DIR
 
-LOCAL_C_INCLUDES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include
-LOCAL_C_INCLUDES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include/audio
-LOCAL_C_INCLUDES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/techpack/audio/include
-LOCAL_ADDITIONAL_DEPENDENCIES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+LOCAL_CFLAGS += $(audio_kernel_include_flags)
+LOCAL_ADDITIONAL_DEPENDENCIES += $(KERNEL_UAPI_HEADERS)
 
 
 # Hardware specific feature
@@ -270,10 +278,8 @@ endif
 
 # Hardware specific feature
 ifeq ($(TARGET_COMPILE_WITH_MSM_KERNEL),true)
-        LOCAL_C_INCLUDES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include
-        LOCAL_C_INCLUDES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/include/audio
-        LOCAL_C_INCLUDES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr/techpack/audio/include
-        LOCAL_ADDITIONAL_DEPENDENCIES += $(TARGET_OUT_INTERMEDIATES)/KERNEL_OBJ/usr
+        LOCAL_CFLAGS += $(audio_kernel_include_flags)
+        LOCAL_ADDITIONAL_DEPENDENCIES += $(KERNEL_UAPI_HEADERS)
 endif
 
 # Legacy feature

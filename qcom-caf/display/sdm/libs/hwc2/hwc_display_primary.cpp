@@ -34,6 +34,7 @@
 #include <stdarg.h>
 #include <sys/mman.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <vector>
@@ -114,6 +115,16 @@ int HWCDisplayPrimary::Init() {
   color_mode_ = new HWCColorMode(display_intf_);
   color_mode_->Init();
   HWCDebugHandler::Get()->GetProperty(ENABLE_DEFAULT_COLOR_MODE, &default_mode_status_);
+
+  // Expose discrete refresh-rate configs to SurfaceFlinger for a dfps panel
+  // (min != max), so Android's native refresh-rate switching (Settings) can
+  // toggle between peak (max) and min. Index 0 is the peak rate (default).
+  if (max_refresh_rate_ > min_refresh_rate_) {
+    variable_rates_.push_back(max_refresh_rate_);
+    variable_rates_.push_back(min_refresh_rate_);
+    DLOGI("Exposing %zu refresh-rate configs: peak=%u min=%u", variable_rates_.size(),
+          max_refresh_rate_, min_refresh_rate_);
+  }
 
   return status;
 }
@@ -423,6 +434,110 @@ uint32_t HWCDisplayPrimary::GetOptimalRefreshRate(bool one_updating_layer) {
   }
 
   return max_refresh_rate_;
+}
+
+HWC2::Error HWCDisplayPrimary::GetDisplayConfigs(uint32_t *out_num_configs,
+                                                 hwc2_config_t *out_configs) {
+  if (variable_rates_.size() < 2) {
+    return HWCDisplay::GetDisplayConfigs(out_num_configs, out_configs);
+  }
+
+  if (out_num_configs == nullptr) {
+    return HWC2::Error::BadParameter;
+  }
+
+  uint32_t count = UINT32(variable_rates_.size());
+  if (out_configs == nullptr) {
+    *out_num_configs = count;
+    return HWC2::Error::None;
+  }
+
+  uint32_t n = std::min(*out_num_configs, count);
+  for (uint32_t i = 0; i < n; i++) {
+    out_configs[i] = i;
+  }
+  *out_num_configs = n;
+  return HWC2::Error::None;
+}
+
+HWC2::Error HWCDisplayPrimary::GetDisplayAttribute(hwc2_config_t config, HWC2::Attribute attribute,
+                                                   int32_t *out_value) {
+  if (variable_rates_.size() < 2) {
+    return HWCDisplay::GetDisplayAttribute(config, attribute, out_value);
+  }
+
+  if (out_value == nullptr) {
+    return HWC2::Error::BadParameter;
+  }
+
+  // All synthetic configs share the panel's resolution/dpi; only fps differs.
+  DisplayConfigVariableInfo variable_config = {};
+  if (display_intf_->GetFrameBufferConfig(&variable_config) != kErrorNone) {
+    DLOGV("Get framebuffer config failed");
+    return HWC2::Error::BadDisplay;
+  }
+
+  uint32_t idx = (config < variable_rates_.size()) ? UINT32(config) : 0;
+  uint32_t fps = variable_rates_[idx];
+
+  switch (attribute) {
+    case HWC2::Attribute::VsyncPeriod:
+      *out_value = INT32(1000000000UL / fps);
+      break;
+    case HWC2::Attribute::Width:
+      *out_value = INT32(variable_config.x_pixels);
+      break;
+    case HWC2::Attribute::Height:
+      *out_value = INT32(variable_config.y_pixels);
+      break;
+    case HWC2::Attribute::DpiX:
+      *out_value = INT32(variable_config.x_dpi * 1000.0f);
+      break;
+    case HWC2::Attribute::DpiY:
+      *out_value = INT32(variable_config.y_dpi * 1000.0f);
+      break;
+    default:
+      *out_value = -1;
+      return HWC2::Error::BadConfig;
+  }
+
+  return HWC2::Error::None;
+}
+
+HWC2::Error HWCDisplayPrimary::GetActiveConfig(hwc2_config_t *out_config) {
+  if (variable_rates_.size() < 2) {
+    return HWCDisplay::GetActiveConfig(out_config);
+  }
+
+  if (out_config == nullptr) {
+    return HWC2::Error::BadParameter;
+  }
+
+  uint32_t rate = force_refresh_rate_ ? force_refresh_rate_ : current_refresh_rate_;
+  uint32_t idx = 0;
+  for (uint32_t i = 0; i < variable_rates_.size(); i++) {
+    if (variable_rates_[i] == rate) {
+      idx = i;
+      break;
+    }
+  }
+
+  *out_config = idx;
+  return HWC2::Error::None;
+}
+
+HWC2::Error HWCDisplayPrimary::SetActiveConfig(hwc2_config_t config) {
+  if (variable_rates_.size() < 2) {
+    return HWCDisplay::SetActiveConfig(config);
+  }
+
+  if (config >= variable_rates_.size()) {
+    return HWC2::Error::BadConfig;
+  }
+
+  // Map the requested config to its refresh rate and drive the dfps panel.
+  ForceRefreshRate(variable_rates_[config]);
+  return HWC2::Error::None;
 }
 
 DisplayError HWCDisplayPrimary::Refresh() {

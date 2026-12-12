@@ -7,6 +7,12 @@ allow qti_init_shell proc_page_cluster:file { open write };
 # Postboot
 allow qti_init_shell sysfs:file { write setattr };
 
+# TB8703N USB DRD watchdog: poll the dwc3 "mode" + udc "state" nodes (generic
+# sysfs:s0) so it can detect a stuck peripheral session. Writing the ssusb mode
+# node is covered by the write rule above; charger state (sysfs_usb_supply) read
+# is already granted in the qcom common init_shell policy.
+allow qti_init_shell sysfs:file { open read getattr };
+
 allow qti_init_shell system_data_file:file getattr;
 
 # Allow watermark scale factor to write

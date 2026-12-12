@@ -33,6 +33,7 @@ TARGET_2ND_CPU_VARIANT_RUNTIME := cortex-a53
 
 # Build
 BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
+DISABLE_DEXPREOPT_CHECK := true
 
 # Device Properties
 TARGET_ODM_PROP := $(COMMON_PATH)/odm.prop
@@ -52,8 +53,9 @@ BOARD_KERNEL_PAGESIZE := 2048
 BOARD_KERNEL_TAGS_OFFSET := 0x00000100
 BOARD_RAMDISK_OFFSET := 0x01000000
 TARGET_KERNEL_ARCH := arm64
-TARGET_KERNEL_SOURCE := kernel/lenovo/msm8953
-TARGET_KERNEL_VERSION := 4.9
+
+TARGET_SUPPORTS_64_BIT_APPS := true
+BUILD_BROKEN_MISSING_REQUIRED_MODULES := true
 
 # ANT
 BOARD_ANT_WIRELESS_DEVICE := "vfs-prerelease"
@@ -61,7 +63,9 @@ BOARD_ANT_WIRELESS_DEVICE := "vfs-prerelease"
 # Audio
 USE_DEVICE_SPECIFIC_AUDIO := true
 DEVICE_SPECIFIC_AUDIO_PATH := $(COMMON_PATH)/qcom-caf/audio
+$(call soong_config_set,android_hardware_audio,run_64bit,true)
 AUDIO_FEATURE_ENABLED_EXTENDED_COMPRESS_FORMAT := true
+AUDIO_FEATURE_ENABLED_GKI := true
 AUDIO_USE_LL_AS_PRIMARY_OUTPUT := true
 BOARD_SUPPORTS_OPENSOURCE_STHAL := true
 BOARD_SUPPORTS_SOUND_TRIGGER := true
@@ -105,22 +109,34 @@ TARGET_QCOM_NO_FM_FIRMWARE := true
 BOARD_VENDOR_QCOM_GPS_LOC_API_HARDWARE := default
 LOC_HIDL_VERSION := 4.0
 
+# OTA
+AB_OTA_UPDATER := false
+
 # HIDL
 DEVICE_FRAMEWORK_MANIFEST_FILE := $(COMMON_PATH)/framework_manifest.xml
-DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml
+DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE := $(COMMON_PATH)/framework_compatibility_matrix.xml
+DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml \
+    $(COMMON_PATH)/vintf/manifest_audio.xml \
+    $(COMMON_PATH)/vintf/manifest_display.xml
 DEVICE_MATRIX_FILE   := $(COMMON_PATH)/compatibility_matrix.xml
 
 # Init
-TARGET_INIT_VENDOR_LIB := //$(COMMON_PATH):libinit_msm8953
+# A16/lineage-23: TARGET_INIT_VENDOR_LIB removed -> migrate to soong_config_set
+$(call soong_config_set,libinit,vendor_init_lib,libinit_msm8953)
 TARGET_RECOVERY_DEVICE_MODULES := libinit_msm8953
 
 # IPA
+# Android 12 base ships the namespace without the A13-era "-legacy-um" suffix.
 USE_DEVICE_SPECIFIC_DATA_IPA_CFG_MGR := true
-PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/data-ipa-cfg-mgr-legacy-um
+PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/data-ipa-cfg-mgr
 
 # Media
 USE_DEVICE_SPECIFIC_MEDIA := true
 DEVICE_SPECIFIC_MEDIA_PATH := $(COMMON_PATH)/qcom-caf/media
+# Keep 64-bit media daemons available while the mainline AArch32 compat path
+# is under bring-up. The selected zygote configuration decides which copy runs.
+TARGET_DYNAMIC_64_32_MEDIASERVER := true
+TARGET_DYNAMIC_64_32_DRMSERVER := true
 
 # Partitions
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
@@ -155,6 +171,11 @@ TARGET_USES_OLD_MNC_FORMAT := true
 VENDOR_SECURITY_PATCH := 2022-09-05
 
 # SELinux
+# TARGET_BOARD_PLATFORM must be set before including SEPolicy.mk so the qcom
+# vendor sepolicy dirs (legacy/vendor/common + msm8953), which define ioctl
+# macros like msm_sock_ipc_ioctls used by qtidataservices_app.te, get added to
+# BOARD_VENDOR_SEPOLICY_DIRS. Without it the sepolicy_neverallows build fails.
+TARGET_BOARD_PLATFORM := msm8953
 include device/qcom/sepolicy-legacy-um/SEPolicy.mk
 BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/vendor
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += $(COMMON_PATH)/sepolicy/private

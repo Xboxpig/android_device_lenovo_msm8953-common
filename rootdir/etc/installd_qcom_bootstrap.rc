@@ -1,0 +1,7 @@
+on post-fs-data
+    start installd_qcom_bootstrap
+
+service installd_qcom_bootstrap /system/bin/installd
+    class main
+    user root
+    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER FSETID KILL SETGID SETUID SYS_ADMIN

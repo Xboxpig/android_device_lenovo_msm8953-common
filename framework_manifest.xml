@@ -36,4 +36,7 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             <instance>AtCmdFwdService</instance>
         </interface>
     </hal>
+    <vendor-ndk>
+        <version>32</version>
+    </vendor-ndk>
 </manifest>
